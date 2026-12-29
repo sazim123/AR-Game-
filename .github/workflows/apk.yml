@@ -1,23 +1,20 @@
-name: APK
+name: apk
 on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
-    container: barichello/godot-ci:4.3
     steps:
       - uses: actions/checkout@v4
-      - run: |
-          cat VanGari.zip* > /tmp/g.zip
-          unzip -oq /tmp/g.zip -d game
-          mkdir -p ~/.config ~/.local/share
-          cp -r /root/.config/godot ~/.config/
-          cp -r /root/.local/share/godot ~/.local/share/
-          for f in *.glb; do [ -f "$f" ] && cp "$f" "game/models/$(echo "$f" | tr "A-Z " "a-z_")"; done
-          cd game && mkdir -p build
-          godot --headless --import
-          godot --headless --export-debug Android build/VanGari.apk
-          test -f build/VanGari.apk
+      - name: Join any split zip parts
+        run: |
+          for base in $(ls *.zip.part* 2>/dev/null | sed -E 's/\.part[0-9]+$//' | sort -u); do
+            cat "$base".part* > "$base"
+          done
+      - run: unzip -o '*.zip'
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.7'}
+      - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
-        with:
-          name: VanGari-apk
-          path: game/build/VanGari.apk
+        with: {name: apk, path: app/build/outputs/apk/debug/*.apk}
